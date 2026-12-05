@@ -7,6 +7,8 @@ A small, dependency-free Python CLI that tracks public TikTok video stats
 
 - `track`: fetch current stats for one or more video URLs and save a
   timestamped snapshot (append-only JSONL store).
+- `account`: fetch account-level stats (followers, likes, videos) for one or
+  more profiles.
 - `report`: print a per-video growth report from stored snapshots.
 - `export`: dump the summary to CSV or JSON.
 - Official oEmbed fallback (`--oembed-only`) for metadata-only tracking when
@@ -16,6 +18,7 @@ A small, dependency-free Python CLI that tracks public TikTok video stats
 
 ```bash
 python -m tiktok_analytics track https://www.tiktok.com/@user/video/123...
+python -m tiktok_analytics account @user
 python -m tiktok_analytics report
 python -m tiktok_analytics export stats.csv
 ```

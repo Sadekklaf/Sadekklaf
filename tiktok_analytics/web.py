@@ -109,6 +109,63 @@ def parse_video_page(html):
     return result
 
 
+ACCOUNT_URL_RE = re.compile(r"^[\w.\-]+$")
+
+
+def parse_account_page(html, handle=None):
+    """Parse account-level stats from a TikTok profile page."""
+    match = REHYDRATION_RE.search(html)
+    if not match:
+        raise ParseError("profile page did not contain the expected JSON data")
+    try:
+        payload = json.loads(match.group(1))
+    except json.JSONDecodeError as exc:
+        raise ParseError("embedded JSON data is invalid") from exc
+
+    user = None
+    module = payload.get("__DEFAULT_SCOPE__", {}).get("webapp.user-detail", {})
+    if isinstance(module, dict):
+        user = module.get("userInfo", {}).get("user")
+    if not user:
+        found = re.search(r'"uniqueId":"([\w.\-]+)"', html)
+        if found:
+            user = {"uniqueId": found.group(1)}
+    if not user or (handle and user.get("uniqueId") != handle):
+        raise ParseError("no account found in embedded JSON data")
+
+    stats_blob = re.search(
+        r'"followerCount":\s*(\d+).*?"heartCount":\s*(\d+)', html, re.S
+    )
+    result = {
+        "provider": "web-account",
+        "author": user.get("uniqueId"),
+        "nickname": user.get("nickname"),
+        "title": user.get("signature"),
+    }
+    if stats_blob:
+        result["followers"] = int(stats_blob.group(1))
+        result["likes"] = int(stats_blob.group(2))
+    video_count = re.search(r'"videoCount":\s*(\d+)', html)
+    if video_count:
+        result["videos"] = int(video_count.group(1))
+    following = re.search(r'"followingCount":\s*(\d+)', html)
+    if following:
+        result["following"] = int(following.group(1))
+    return result
+
+
+def fetch_account(handle, timeout=15):
+    """Fetch account-level stats (followers, likes, videos) for a profile."""
+    handle = handle.lstrip("@")
+    if not ACCOUNT_URL_RE.match(handle):
+        raise FetchError(f"not a valid TikTok handle: {handle}")
+    html = http_get(f"https://www.tiktok.com/@{handle}", timeout=timeout)
+    stats = parse_account_page(html, handle=handle)
+    stats["video_id"] = f"@{handle}"
+    stats["url"] = f"https://www.tiktok.com/@{handle}"
+    return stats
+
+
 def fetch_stats(video_url, timeout=15):
     """Canonicalize a video URL and fetch its engagement stats from the page."""
     canonical, video_id, _ = resolve(video_url, timeout=timeout)

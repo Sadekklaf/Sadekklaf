@@ -6,7 +6,7 @@ import sys
 from . import __version__
 from .fetch import FetchError, fetch_oembed
 from .store import Store, export_csv, export_json, summarize
-from .web import fetch_stats
+from .web import fetch_account, fetch_stats
 
 
 def build_parser():
@@ -27,6 +27,11 @@ def build_parser():
         "--oembed-only", action="store_true",
         help="use only the official oEmbed API (metadata, no engagement stats)",
     )
+
+    account = subparsers.add_parser(
+        "account", help="fetch account stats (followers, likes, videos)"
+    )
+    account.add_argument("handles", nargs="+", help="TikTok handles (with or without @)")
 
     report = subparsers.add_parser("report", help="show growth per video")
     report.add_argument("--top", type=int, default=None, help="limit output to N videos")
@@ -61,6 +66,23 @@ def cmd_track(args):
     return 1 if failures else 0
 
 
+def cmd_account(args):
+    store = Store(args.store)
+    failures = 0
+    for handle in args.handles:
+        try:
+            snapshot = fetch_account(handle)
+            store.append(snapshot)
+            print(
+                f"@{snapshot['author']}: followers={snapshot.get('followers')}, "
+                f"likes={snapshot.get('likes')}, videos={snapshot.get('videos')}"
+            )
+        except FetchError as exc:
+            failures += 1
+            print(f"@{handle.lstrip('@')}: FAILED ({exc})", file=sys.stderr)
+    return 1 if failures else 0
+
+
 def cmd_report(args):
     records = Store(args.store).load()
     rows = summarize(records)
@@ -74,6 +96,20 @@ def cmd_report(args):
     print(header)
     print("-" * len(header))
     for row in rows:
+        if row["video_id"].startswith("@"):
+            print(
+                f"{row['video_id']:<20}followers={row['followers']:,}  "
+                f"likes={row['likes']:,}  videos={row['videos']:,}  "
+                f"snaps={row['snapshots']}"
+            )
+            growth = ", ".join(
+                f"{field}+{row[field + '_delta']:,}"
+                for field in ("followers", "likes", "videos")
+                if row[field + "_delta"]
+            )
+            if growth:
+                print(f"  growth: {growth}")
+            continue
         print(
             f"{(row.get('author') or row['video_id'])[:19]:<20}"
             f"{row['plays']:>12,}{row['likes']:>10,}"
@@ -103,7 +139,7 @@ def cmd_export(args):
     return 0
 
 
-COMMANDS = {"track": cmd_track, "report": cmd_report, "export": cmd_export}
+COMMANDS = {"track": cmd_track, "account": cmd_account, "report": cmd_report, "export": cmd_export}
 
 
 def main(argv=None):

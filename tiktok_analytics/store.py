@@ -6,8 +6,10 @@ import os
 from datetime import datetime, timezone
 
 FIELDS = ("video_id", "url", "author", "title", "plays", "likes",
-          "comments", "shares", "saves", "provider", "tracked_at")
-NUMERIC_FIELDS = ("plays", "likes", "comments", "shares", "saves")
+          "comments", "shares", "saves", "followers", "following",
+          "videos", "nickname", "provider", "tracked_at")
+NUMERIC_FIELDS = ("plays", "likes", "comments", "shares", "saves",
+                  "followers", "following", "videos")
 
 
 class Store:

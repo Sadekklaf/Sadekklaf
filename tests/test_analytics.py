@@ -3,7 +3,14 @@ import unittest
 
 from tiktok_analytics.fetch import fetch_oembed
 from tiktok_analytics.store import Store, export_csv, export_json, summarize
-from tiktok_analytics.web import _coerce_number, canonical_url, parse_video_page, resolve
+from tiktok_analytics.web import (
+    _coerce_number,
+    canonical_url,
+    fetch_account,
+    parse_account_page,
+    parse_video_page,
+    resolve,
+)
 
 
 SAMPLE_HTML = """
@@ -84,6 +91,35 @@ class TestOembed(unittest.TestCase):
             fetch_oembed.__globals__["http_get_json"] = original
         self.assertEqual(metadata["author"], "sadiko00")
         self.assertEqual(metadata["provider"], "oembed")
+
+
+SAMPLE_PROFILE_HTML = (
+    '<html><script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">'
+    '{"__DEFAULT_SCOPE__":{"webapp.user-detail":{"userInfo":{"user":{'
+    '"uniqueId":"sadiko00","nickname":"Tom","signature":"bio"},"stats":{'
+    '"followerCount":2525,"followingCount":4929,"heartCount":7962,'
+    '"videoCount":38}}}}}'
+    '</script></html>'
+)
+
+
+class TestAccount(unittest.TestCase):
+    def test_parse_account_page(self):
+        stats = parse_account_page(SAMPLE_PROFILE_HTML, handle="sadiko00")
+        self.assertEqual(stats["author"], "sadiko00")
+        self.assertEqual(stats["nickname"], "Tom")
+        self.assertEqual(stats["followers"], 2525)
+        self.assertEqual(stats["likes"], 7962)
+        self.assertEqual(stats["videos"], 38)
+        self.assertEqual(stats["provider"], "web-account")
+
+    def test_parse_account_page_wrong_handle(self):
+        with self.assertRaises(Exception):
+            parse_account_page(SAMPLE_PROFILE_HTML, handle="other")
+
+    def test_fetch_account_rejects_bad_handle(self):
+        with self.assertRaises(Exception):
+            fetch_account("not a handle!")
 
 
 class TestStore(unittest.TestCase):
