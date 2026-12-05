@@ -3,6 +3,8 @@
 A small, dependency-free Python CLI that tracks public TikTok video stats
 (plays, likes, comments, shares, saves) over time and reports growth.
 
+> Documentation in Arabic: [README.ar.md](README.ar.md)
+
 ## Features
 
 - `track`: fetch current stats for one or more video URLs and save a
